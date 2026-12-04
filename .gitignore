@@ -1,0 +1,17 @@
+# Build artifacts
+*.astraplugin
+dist/
+*.log
+*-output.txt
+pack-help.txt
+
+__pycache__/
+*.pyc
+.venv/
+requirements.lock
+
+frontend/node_modules/
+ui/app.js
+ui/App.js
+.astra-venv.json
+.release-tools/

@@ -1,0 +1,18 @@
+[project]
+name = "nya-art-studio"
+version = "0.1.0"
+description = "Drawing and frame-by-frame animation inside Astra, with editable copies of 2D avatars."
+requires-python = ">=3.10"
+dependencies = [
+    "astra-plugin-sdk>=0.6,<0.7",
+    "grpcio>=1.60.0",
+    "protobuf>=4.25.0",
+    "Pillow>=11,<13",
+    "imageio-ffmpeg>=0.6,<0.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
