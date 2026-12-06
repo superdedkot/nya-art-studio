@@ -227,4 +227,13 @@ scope.undoHistory.push(resized, resizedAgain, thirdResize);
 scope.trimHistory();
 assert.equal(scope.undoHistory.length, 2);
 assert.equal(scope.undoHistory[0], resizedAgain);
+// Packed masks must charge their actual bit storage, not undefined/NaN.
+scope.undoHistory.splice(0, scope.undoHistory.length);
+scope.redoHistory.splice(0, scope.redoHistory.length);
+const packedMaskAction = {selectionMask: {bits: {byteLength: 300 * 1024 * 1024}, length: 1}};
+scope.undoHistory.push(packedMaskAction, {selectionMask: {
+  bits: {byteLength: 300 * 1024 * 1024}, length: 1}});
+scope.trimHistory();
+assert.equal(scope.undoHistory.length, 1);
+assert.notEqual(scope.undoHistory[0], packedMaskAction);
 console.log("PASS: history trims old image data while retaining the latest action");

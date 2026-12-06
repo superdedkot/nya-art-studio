@@ -485,11 +485,32 @@ function rememberLayerDeletion(index) {
   return action;
 }
 
+function packHistorySelection(mask) {
+  if (!mask) return null;
+  const bits = new Uint8Array(Math.ceil(mask.length / 8));
+  for (let i = 0; i < mask.length; i++) {
+    // Preserve unexpected non-binary masks exactly rather than losing values.
+    if (mask[i] !== 0 && mask[i] !== 1) return new Uint8Array(mask);
+    if (mask[i]) bits[i >> 3] |= 1 << (i & 7);
+  }
+  return {bits, length: mask.length};
+}
+
+function unpackHistorySelection(saved) {
+  if (!saved) return null;
+  if (!saved.bits) return new Uint8Array(saved);
+  const mask = new Uint8Array(saved.length);
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = (saved.bits[i >> 3] >> (i & 7)) & 1;
+  }
+  return mask;
+}
+
 function rememberCanvasResize(newSize) {
   undoHistory.push({kind: "canvas-resize", size: canvas.width, newSize,
     layerCanvases: layers.map(layer => layer.canvas),
     layerCount: layers.length,
-    selectionMask: selectionMask ? new Uint8Array(selectionMask) : null,
+    selectionMask: packHistorySelection(selectionMask),
     selectionBounds: selectionBounds ? {...selectionBounds} : null});
   clearRedoHistory();
   trimHistory(undoHistory);
@@ -518,7 +539,8 @@ function trimHistory(preferred = undoHistory) {
     const deletedSizes = [];
     const resizeSizes = [];
     for (const action of [...undoHistory, ...redoHistory]) {
-      if (action.selectionMask) total += action.selectionMask.byteLength;
+      if (action.selectionMask) total += action.selectionMask.bits
+        ? action.selectionMask.bits.byteLength : action.selectionMask.byteLength;
       if (action.kind === "selection-copy") total += action.mask.byteLength;
       if (action.kind === "layer-move" && action.canvas) {
         const image = action.canvas;
@@ -900,7 +922,7 @@ function swapCanvasResize(action, undo) {
   overlay.width = size;
   overlay.height = size;
   sizeSelect.value = String(size);
-  selectionMask = undo && action.selectionMask ? new Uint8Array(action.selectionMask) : null;
+  selectionMask = undo ? unpackHistorySelection(action.selectionMask) : null;
   selectionBounds = undo && action.selectionBounds ? {...action.selectionBounds} : null;
   selectionMove = null;
   drawSelectionOutline();

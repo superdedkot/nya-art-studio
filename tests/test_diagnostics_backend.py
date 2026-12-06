@@ -132,6 +132,9 @@ class DiagnosticsTest(unittest.TestCase):
                              "editor_controls", "png_cache_seed", "activate", "gallery", "migration",
                              "raf_first", "raf_next")),
             ("tab", "art", ("input_delay", "handler", "raf_first", "raf_next")),
+            ("tab", "frames", ("tab_microtask", "tab_timer", "fit_total", "fit_max", "fit_count",
+                               "onion_total", "onion_max", "onion_count")),
+            ("animation", "frames", ("blank_preview_skipped",)),
             ("paint", "pen", ("history_setup", "first_redraw", "outside_down_delay")),
         ):
             for stage in stages:

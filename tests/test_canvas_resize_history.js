@@ -54,6 +54,8 @@ assert.equal(scope.undoHistory[0].kind, "canvas-resize");
 assert.equal(scope.undoHistory[0].layers, undefined);
 assert.equal(scope.undoHistory[0].layerCanvases[0], oldFirst);
 assert.equal(scope.undoHistory[0].layerCanvases[1], oldSecond);
+assert.equal(scope.undoHistory[0].selectionMask.bits.byteLength, 72);
+assert.equal(scope.undoHistory[0].selectionMask.length, mask.length);
 assert.equal(first.canvas.pixels.has("20,20"), false);
 assert.equal(scope.selectionMask, null);
 scope.undoAction();
@@ -111,4 +113,27 @@ scope.redoAction();
 scope.redoAction();
 assert.equal(scope.canvas.width, 1024);
 assert.equal(scope.undoHistory.length, 2);
-console.log("PASS: resize reuses original layer canvases and restores cropped pixels");
+// Packing retains edge bits, holes and partial final bytes without aliasing.
+for (const length of [0, 1, 7, 8, 9, 31, 576]) {
+  const selection = Uint8Array.from({length}, (_, i) => i % 3 === 0 ? 1 : 0);
+  const packed = scope.packHistorySelection(selection);
+  assert.equal(packed.bits.byteLength, Math.ceil(length / 8));
+  assert.deepEqual([...scope.unpackHistorySelection(packed)], [...selection]);
+  const restored = scope.unpackHistorySelection(packed);
+  if (length) restored[0] ^= 1;
+  assert.deepEqual([...scope.unpackHistorySelection(packed)], [...selection]);
+}
+assert.equal(scope.packHistorySelection(null), null);
+assert.equal(scope.unpackHistorySelection(null), null);
+const unusual = new Uint8Array([0, 1, 128, 255]);
+const fallback = scope.packHistorySelection(unusual);
+assert.notEqual(fallback, unusual);
+assert.deepEqual([...scope.unpackHistorySelection(fallback)], [...unusual]);
+// Real 4K backing dimensions: 144 MiB becomes 18 MiB, all edge bits survive.
+const largeMask = new Uint8Array(12288 * 12288);
+for (const i of [0, 7, 8, 4096 * 12288 + 4096, largeMask.length - 1]) largeMask[i] = 1;
+const packedLarge = scope.packHistorySelection(largeMask);
+assert.equal(packedLarge.bits.byteLength, 18 * 1024 * 1024);
+const restoredLarge = scope.unpackHistorySelection(packedLarge);
+assert.equal(Buffer.from(restoredLarge).equals(Buffer.from(largeMask)), true);
+console.log("PASS: resize restores pixels and exact selections with 8x smaller binary history masks");

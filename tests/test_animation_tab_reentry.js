@@ -23,6 +23,7 @@ let thumbnailDraws = 0;
 let onionUpdates = 0;
 let active = true;
 const scope = {
+  window: {},
   canvas: editorCanvas,
   document: {
     createElement: () => ({ width: 0, height: 0 }),
@@ -62,4 +63,34 @@ scope.syncPanels();
 assert.equal(renders, 1);
 assert.equal(thumbnailDraws, 1);
 assert.equal(onionUpdates, 1);
+// Diagnostics must measure the existing path, not add rendering work.
+let clock = 0;
+const reports = [], outcomes = [];
+scope.performance = {now: () => ++clock};
+scope.window.apaDiagnostics = {
+  begin(operation, size, variant) {
+    assert.equal(operation, "animation");
+    assert.equal(size, 64);
+    assert.equal(variant, "frames");
+    return {};
+  },
+  report(_token, timings) { reports.push(timings); },
+  finish(_token, outcome) { outcomes.push(outcome); }
+};
+scope.syncPanels();
+assert.equal(renders, 1);
+assert.equal(thumbnailDraws, 2);
+assert.equal(onionUpdates, 2);
+assert.ok(reports[0].prepare >= 0);
+assert.ok(reports[0].display >= 0);
+assert.ok(reports[0].redraw >= 0);
+assert.equal(outcomes[0], "finish");
+scope.apaInitialBlankAnimationCanvas = editorCanvas;
+scope.syncPanels();
+assert.equal(scope.apaInitialBlankAnimationCanvas, null);
+scope.drawFrameThumbnail = () => { throw Error("draw failed"); };
+scope.apaInitialBlankAnimationCanvas = editorCanvas;
+assert.throws(() => scope.syncPanels(), /draw failed/);
+assert.equal(outcomes.at(-1), "error");
+assert.equal(scope.apaInitialBlankAnimationCanvas, null);
 console.log("PASS: first frame reuses editor canvas and returning to animation reuses cards");

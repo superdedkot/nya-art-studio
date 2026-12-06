@@ -37,7 +37,7 @@ assert.equal(blank.toDataURL("image/png"), "empty-png");
 scope.materializeFrame(frames[2]);
 assert.notEqual(frames[2].layers[0].canvas, blank);
 assert.equal(created.length, 4);
-const previewStart = source.indexOf("  function drawFrameThumbnail(frame, thumbnail) {");
+const previewStart = source.indexOf("  function drawFrameThumbnail(");
 const previewEnd = source.indexOf("  // Refresh only the active preview", previewStart);
 assert.ok(previewStart >= 0 && previewEnd > previewStart);
 let previewDraws = 0;

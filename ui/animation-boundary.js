@@ -59,6 +59,8 @@
     nextLayerNumber = 1;
     selectedLayer = makeLayer();
     layers.push(selectedLayer);
+    // Only the synchronous first strip render may skip this known-empty source.
+    globalThis.apaInitialBlankAnimationCanvas = selectedLayer.canvas;
     overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
     chooseTool("pen");
     // The first animation draft is empty: clear the Art preview without
@@ -128,19 +130,41 @@
 
       switching = true;
       (async () => {
+        const diagnostics = globalThis.apaDiagnostics;
+        const diagnostic = diagnostics?.begin("tab", canvas.width,
+          toAnimation ? "frames" : "art");
+        const timings = diagnostic ? {} : null;
+        const started = diagnostic ? performance.now() : 0;
+        let outcome = "error";
         try {
           if (toAnimation) {
             await saveNow();
+            if (timings) timings.write = performance.now() - started;
+            const restoreStarted = diagnostic ? performance.now() : 0;
             enterAnimation();
+            if (timings) timings.restore = performance.now() - restoreStarted;
           } else {
             leaveAnimation();
+            if (timings) timings.restore = performance.now() - started;
           }
+          const displayStarted = diagnostic ? performance.now() : 0;
+          diagnostics?.traceTab?.(diagnostic, started,
+            () => tab.classList.contains("active"));
           forwardClick(tab);
+          if (timings) timings.display = performance.now() - displayStarted;
+          outcome = "finish";
         } catch (error) {
           status.textContent =
             `Не удалось переключить редактор: ${error.message}`;
         } finally {
           switching = false;
+          globalThis.apaInitialBlankAnimationCanvas = null;
+          diagnostics?.report(diagnostic, timings);
+          diagnostics?.finish(diagnostic, outcome);
+          if (outcome === "finish") {
+            diagnostics?.observeFrames?.(diagnostic, started,
+              () => tab.classList.contains("active"));
+          }
         }
       })();
     }, true);

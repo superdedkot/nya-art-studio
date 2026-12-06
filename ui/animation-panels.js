@@ -226,6 +226,12 @@
   }
 
   function updateOnionSkin() {
+    const diagnostics = globalThis.apaDiagnostics;
+    if (diagnostics?.measureTabWork) return diagnostics.measureTabWork("onion", updateOnionSkinBody);
+    return updateOnionSkinBody();
+  }
+
+  function updateOnionSkinBody() {
     const visible = tabAnimation.classList.contains("active") &&
       onionEnabled.checked && !onionPlaying && !!frames;
     onionCanvas.hidden = !visible;
@@ -353,7 +359,7 @@
     }
   }
 
-  function renderFrames() {
+  function renderFrames(timings = null) {
     if (!frames) return;
     frameInfo.textContent = `Кадр ${chosenFrame + 1} из ${frames.length}`;
     const previousScroll = frameList.scrollLeft;
@@ -370,7 +376,7 @@
       thumbnail.height = 40;
       thumbnail.className = "frame-thumbnail";
       thumbnail.setAttribute("aria-hidden", "true");
-      drawFrameThumbnail(frame, thumbnail);
+      drawFrameThumbnail(frame, thumbnail, globalThis.apaInitialBlankAnimationCanvas, timings);
       button.appendChild(thumbnail);
 
       const position = document.createElement("small");
@@ -426,7 +432,7 @@
     updateOnionSkin();
   }
 
-  function drawFrameThumbnail(frame, thumbnail) {
+  function drawFrameThumbnail(frame, thumbnail, initialBlankCanvas = null, timings = null) {
     const context = thumbnail.getContext("2d");
     context.clearRect(0, 0, 40, 40);
     context.imageSmoothingEnabled = false;
@@ -434,6 +440,10 @@
       const layer = frame.layers[index];
       if (layer.visible === false) continue;
       if (!layer.canvas) continue;
+      if (layer.canvas === initialBlankCanvas) {
+        if (timings) timings.blank_preview_skipped++;
+        continue;
+      }
       const opacity = Number(layer.opacity);
       context.globalAlpha = Number.isFinite(opacity)
         ? Math.max(0, Math.min(100, opacity)) / 100 : 1;
@@ -599,13 +609,33 @@
     document.body.classList.toggle("animation-workspace", active);
     syncBottomPanels(active);
     if (active) {
-      initializeFrames();
-      if (frameList.querySelectorAll(".frame-card").length !== frames.length) {
-        renderFrames();
-      } else {
-        const thumbnail = frameList.querySelector("button.active .frame-thumbnail");
-        if (thumbnail) drawFrameThumbnail(frames[chosenFrame], thumbnail);
-        updateOnionSkin();
+      const diagnostics = window.apaDiagnostics;
+      const diagnostic = diagnostics?.begin("animation", canvas.width, "frames");
+      const timings = diagnostic ? {} : null;
+      let started = diagnostic ? performance.now() : 0;
+      let outcome = "error";
+      try {
+        if (timings) timings.blank_preview_skipped = 0;
+        initializeFrames();
+        if (timings) timings.prepare = performance.now() - started;
+        started = diagnostic ? performance.now() : 0;
+        if (frameList.querySelectorAll(".frame-card").length !== frames.length) {
+          renderFrames(timings);
+          if (timings) timings.layer_list = performance.now() - started;
+        } else {
+          const thumbnail = frameList.querySelector("button.active .frame-thumbnail");
+          if (thumbnail) drawFrameThumbnail(frames[chosenFrame], thumbnail);
+          if (timings) timings.display = performance.now() - started;
+          started = diagnostic ? performance.now() : 0;
+          updateOnionSkin();
+          if (timings) timings.redraw = performance.now() - started;
+        }
+        outcome = "finish";
+      } finally {
+        // Never reuse the blank assumption after entry or an interrupted render.
+        globalThis.apaInitialBlankAnimationCanvas = null;
+        diagnostics?.report(diagnostic, timings);
+        diagnostics?.finish(diagnostic, outcome);
       }
     }
   }

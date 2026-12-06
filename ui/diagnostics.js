@@ -6,12 +6,14 @@
   const openStages = ["project_list", "project_load", "activate", "gallery", "migration",
     "editor_controls", "png_cache_seed"];
   const interactionStages = ["input_delay", "handler", "history_setup", "first_redraw", "outside_down_delay"];
+  const tabStages = ["tab_microtask", "tab_timer", "fit_total", "fit_max", "fit_count",
+    "onion_total", "onion_max", "onion_count", "blank_preview_skipped"];
   const stages = new Set(["prepare", "copy", "read", "history", "compute", "write",
     "display", "step", "event", "redraw", "frame", "cache_hit", "decode", "restore",
     "layer_list", "canvas_clear", "restored_draw", "snapshot_sync", "png_wait", "json_sync",
     "upload_wait", "verify", "pack", "bridge_roundtrip", "delta_upload", "delta_fallback",
     "undo_raf_first", "undo_raf_next", "raf_first", "raf_next",
-    "complete", "interrupted", "pending", ...interactionStages, ...openStages]);
+     "complete", "interrupted", "pending", ...interactionStages, ...openStages, ...tabStages]);
   const layerStages = Array.from({length: 20}, (_, index) => `layer_draw_${index + 1}`);
   const readStages = Array.from({length: 5}, (_, index) => `read_${index + 1}`);
   for (const stage of [...layerStages, ...readStages]) stages.add(stage);
@@ -105,7 +107,7 @@
       "write", "display", "redraw", "layer_list", "frame", "cache_hit", "decode", "restore",
       "canvas_clear", "restored_draw", "snapshot_sync", "png_wait", "json_sync", "upload_wait", "verify",
       "pack", "bridge_roundtrip", "delta_upload", "delta_fallback", ...openStages,
-      ...interactionStages, ...layerStages, ...readStages]) {
+      ...interactionStages, ...layerStages, ...readStages, ...tabStages]) {
       const elapsed = timings[stage];
       if (Number.isFinite(elapsed)) send(token.operation, "stage", stage, elapsed,
         token.canvasSize, token.runId, token.variant,
@@ -132,11 +134,51 @@
       });
     });
   }
+  // One bounded trace, no observers, pixel reads or immediate bridge traffic.
+  let tabTrace = null;
+  function traceTab(token, started, isCurrent) {
+    if (!token || document.hidden || typeof requestAnimationFrame !== "function") return;
+    const trace = {token, timings: {}, isCurrent, deadline: performance.now() + 5000};
+    tabTrace = trace;
+    const valid = () => tabTrace === trace && !document.hidden && isCurrent();
+    Promise.resolve().then(() => {
+      if (valid()) trace.timings.tab_microtask = performance.now() - started;
+    });
+    const timer = setTimeout(() => {
+      if (valid()) trace.timings.tab_timer = performance.now() - started;
+    }, 0);
+    // Hard lifetime bound even when a hidden page stops delivering rAF.
+    const expiry = setTimeout(() => {
+      if (tabTrace === trace) tabTrace = null;
+    }, 5000);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(timer);
+      clearTimeout(expiry);
+      const publish = valid();
+      if (tabTrace === trace) tabTrace = null;
+      if (publish) report(token, trace.timings);
+    }));
+  }
+  function measureTabWork(name, work) {
+    const trace = tabTrace;
+    if (!trace || performance.now() > trace.deadline || document.hidden || !trace.isCurrent() ||
+        !["fit", "onion"].includes(name)) return work();
+    const started = performance.now();
+    try { return work(); }
+    finally {
+      const elapsed = performance.now() - started;
+      const values = trace.timings;
+      values[`${name}_total`] = (values[`${name}_total`] || 0) + elapsed;
+      values[`${name}_max`] = Math.max(values[`${name}_max`] || 0, elapsed);
+      values[`${name}_count`] = (values[`${name}_count`] || 0) + 1;
+    }
+  }
   function inputDelay(event, started) {
     const timestamp = event?.timeStamp;
     if (Number.isFinite(timestamp) && timestamp > 0 && timestamp <= started) return started - timestamp;
   }
   const diagnostic = {begin, checkpoint, report, finish, observeUndoFrames, observeFrames, inputDelay,
+    traceTab, measureTabWork,
     recent: () => [...history]};
   window.apaDiagnostics = diagnostic;
   for (const item of recovered) {

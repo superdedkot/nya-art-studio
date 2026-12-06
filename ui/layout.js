@@ -10,6 +10,12 @@
   let updating = false;
 
   function fitCanvas() {
+    const diagnostics = globalThis.apaDiagnostics;
+    if (diagnostics?.measureTabWork) return diagnostics.measureTabWork("fit", fitCanvasBody);
+    return fitCanvasBody();
+  }
+
+  function fitCanvasBody() {
     if (updating) return;
 
     const viewportWidth = viewport.clientWidth;
