@@ -2,7 +2,7 @@
 min_astra_version = "0.2.8"
 id = "nya-art-studio"
 name = "Nya Art Studio"
-version = "0.1.3"
+version = "0.1.4"
 description = "A simple, no-fuss drawing app right at your fingertips. Draw pixel art or regular artwork, redraw Astra's 2D avatars and create new animations. Make stickers and animate them, with export options for Telegram, Discord and VK. All without leaving Astra. The new Art mode with additional brushes is still in development."
 author = "Доктор Кот (superdedkot)"
 license = "MIT"
