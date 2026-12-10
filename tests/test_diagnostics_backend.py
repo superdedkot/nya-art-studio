@@ -21,6 +21,15 @@ class Capture(logging.Handler):
 
 
 class DiagnosticsTest(unittest.TestCase):
+    def test_open_deferred_stages(self):
+        plugin = Astrapixelart()
+        for stage in ("open_microtask", "open_timer", "preview_total", "preview_max", "preview_count",
+                      "open_probe_count", "open_probe_max_late", "open_probe_last"):
+            with self.subTest(stage=stage), self.assertLogs("astrapixelart.diagnostics") as logs:
+                asyncio.run(plugin.record_diagnostic(operation="open", variant="art",
+                            event="stage", stage=stage, elapsedMs=12, canvasSize=4096))
+            self.assertIn(f"stage={stage}", logs.output[0])
+
     def test_page_start_lifecycle(self):
         plugin = Astrapixelart()
         first, second = "a" * 16, "b" * 16

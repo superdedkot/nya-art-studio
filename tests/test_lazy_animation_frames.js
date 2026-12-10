@@ -52,7 +52,7 @@ const onionStart = source.indexOf("  function drawOnionFrame(frame, context, opa
 const onionEnd = source.indexOf("  function updateOnionSkin() {", onionStart);
 assert.ok(onionStart >= 0 && onionEnd > onionStart);
 let onionDraws = 0;
-scope.onionBuffer = {getContext: () => ({drawImage() { onionDraws++; }})};
+scope.onionBuffer = {getContext: () => ({clearRect() {}, drawImage() { onionDraws++; }})};
 scope.canvas.height = 4096;
 vm.runInContext(source.slice(onionStart, onionEnd), scope);
 scope.drawOnionFrame(frames[3], {drawImage() {}}, 0.3);

@@ -203,9 +203,11 @@
 
   function drawOnionFrame(frame, context, opacity) {
     const size = canvas.width;
-    onionBuffer.width = size;
-    onionBuffer.height = size;
+    if (onionBuffer.width !== size) onionBuffer.width = size;
+    if (onionBuffer.height !== size) onionBuffer.height = size;
     const buffer = onionBuffer.getContext("2d");
+    // Reuse the backing store, but never composite a neighbour over old pixels.
+    buffer.clearRect(0, 0, size, size);
     buffer.imageSmoothingEnabled = false;
     for (let index = frame.layers.length - 1; index >= 0; index--) {
       const layer = frame.layers[index];
@@ -236,9 +238,10 @@
       onionEnabled.checked && !onionPlaying && !!frames;
     onionCanvas.hidden = !visible;
     if (!visible) return;
-    onionCanvas.width = canvas.width;
-    onionCanvas.height = canvas.height;
+    if (onionCanvas.width !== canvas.width) onionCanvas.width = canvas.width;
+    if (onionCanvas.height !== canvas.height) onionCanvas.height = canvas.height;
     const context = onionCanvas.getContext("2d");
+    context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = false;
     const opacity = Number(onionOpacity.value) / 100;
     if (onionPrevious.checked && chosenFrame > 0) {

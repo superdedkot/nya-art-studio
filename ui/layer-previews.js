@@ -7,6 +7,17 @@
   let timer = null;
 
   function updatePreviews() {
+    const diagnostics = globalThis.apaDiagnostics;
+    if (diagnostics?.measureTabWork) return diagnostics.measureTabWork("preview", updatePreviewsBody);
+    return updatePreviewsBody();
+  }
+
+  function updatePreviewsBody() {
+    // renderLayers can refresh previews before redraw's debounce fires.
+    // That immediate refresh satisfies the pending work: do not sample every
+    // large layer again 150 ms later (notably during project restoration).
+    clearTimeout(timer);
+    timer = null;
     const rows = list.querySelectorAll(".layer-row");
     if (rows.length !== layers.length) return;
 

@@ -259,6 +259,8 @@ async function checkOpenedProject() {
   assert.equal(first.encodedLayers, 0);
   assert.equal(encoded, 0, "opening must reuse full-size PNGs");
   assert.equal(opened.layers[0].data, sources[0].data);
+  assert.match(source, /function restoreSnapshot\(snapshot, reuseLayers = false, persist = true\)/);
+  assert.match(source, /if \(persist\) scheduleSave\(\);/);
   const oldCanvas = scope.layers[0].canvas;
   scope.invalidateArtPng(oldCanvas);
   const changed = {};
@@ -271,6 +273,7 @@ async function checkOpenedProject() {
   assert.equal(uploads[0].baseVersion, version, "first edit can already use the loaded file as base");
   assert.deepEqual(JSON.parse(uploads[0].text).layers.slice(1).map(layer => layer.fromLayer),
     [1, 2, 3, 4, 5, 6, 7, 8]);
+
 
   const legacy = prefix + "bGVnYWN5";
   images.set(legacy, {width: 4096, height: 4096});

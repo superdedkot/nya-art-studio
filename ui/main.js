@@ -976,7 +976,7 @@ function swapLayerTranslation(action, undo) {
   return action;
 }
 
-function restoreSnapshot(snapshot, reuseLayers = false) {
+function restoreSnapshot(snapshot, reuseLayers = false, persist = true) {
   stopDrawing();
   selectionMove = null;
   changingOpacity = false;
@@ -1007,7 +1007,7 @@ function restoreSnapshot(snapshot, reuseLayers = false) {
   renderUsedColors();
   updateGrid();
   updateHistoryButtons();
-  scheduleSave();
+  if (persist) scheduleSave();
 }
 
 async function restoreDeletedLayerFromDisk(action) {
@@ -3691,6 +3691,7 @@ async function openProject(id, listedProjects = null, size, listMs) {
     diagnostics?.finish(diagnostic, outcome);
     if (outcome === "finish") {
       const openedLayers = layers;
+      diagnostics?.traceTab?.(diagnostic, started, () => layers === openedLayers);
       diagnostics?.observeFrames?.(diagnostic, started, () => layers === openedLayers);
     }
   }

@@ -12,6 +12,7 @@ const artCanvas = { pixels: "art" };
 const animationCanvas = { pixels: "animation" };
 const restores = [];
 const clears = [];
+let scheduledSaves = 0;
 const scope = {
   canvas: { width: 64, height: 64 },
   layers: [{ name: "Art", canvas: artCanvas, visible: true, opacity: 100 }],
@@ -25,13 +26,16 @@ const scope = {
   artState: null, animationState: null,
   stopDrawing() {}, selectedIndex: () => 0,
   clearTimeout() {},
-  restoreSnapshot(snapshot, reuse) {
+  restoreSnapshot(snapshot, reuse, persist = true) {
+    assert.equal(persist, false, "boundary restore must explicitly preserve PNG cache");
+    if (persist) scope.scheduleSave();
     restores.push(reuse);
     scope.layers = snapshot.layers.map(layer => ({ ...layer,
       canvas: reuse ? layer.canvas : { pixels: layer.canvas.pixels }
     }));
     scope.selectedLayer = scope.layers[snapshot.selectedIndex];
   },
+  scheduleSave() { scheduledSaves++; },
   setSelectedColor() {}, chooseTool() {}, updateHistoryButtons() {},
   makeLayer() { return { name: "Animation", canvas: animationCanvas }; },
   redraw() {}, renderLayers() {}
@@ -44,6 +48,7 @@ assert.equal(scope.layers[0].canvas, animationCanvas);
 assert.deepEqual(clears, [[0, 0, 64, 64]]);
 scope.leaveAnimation();
 assert.equal(scope.layers[0].canvas, artCanvas);
+assert.equal(scheduledSaves, 0, "restoring preserved Art must not schedule a save");
 scope.enterAnimation();
 assert.equal(scope.layers[0].canvas, animationCanvas);
 assert.deepEqual(restores, [true, true]);

@@ -41,6 +41,8 @@ DIAGNOSTIC_STAGES = {"prepare", "copy", "read", "history", "compute", "write",
                      "first_redraw", "outside_down_delay", "pack", "bridge_roundtrip",
                      "delta_upload", "delta_fallback", "project_list", "project_load",
                      "activate", "gallery", "migration", "editor_controls", "png_cache_seed",
+                     "open_microtask", "open_timer", "preview_total", "preview_max", "preview_count",
+                     "open_probe_count", "open_probe_max_late", "open_probe_last",
                      "tab_microtask", "tab_timer", "fit_total", "fit_max", "fit_count",
                      "onion_total", "onion_max", "onion_count", "blank_preview_skipped"} | {
                          f"layer_draw_{index}" for index in range(1, 21)} | {

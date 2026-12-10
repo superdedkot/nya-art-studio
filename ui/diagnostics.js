@@ -4,7 +4,9 @@
   const allowed = new Set(["rotate", "move", "fill", "save", "export", "paint",
     "select", "deform", "history", "animation", "import", "frame", "tab", "open", "pixel_probe"]);
   const openStages = ["project_list", "project_load", "activate", "gallery", "migration",
-    "editor_controls", "png_cache_seed"];
+    "editor_controls", "png_cache_seed", "open_microtask", "open_timer",
+    "preview_total", "preview_max", "preview_count", "open_probe_count",
+    "open_probe_max_late", "open_probe_last"];
   const interactionStages = ["input_delay", "handler", "history_setup", "first_redraw", "outside_down_delay"];
   const tabStages = ["tab_microtask", "tab_timer", "fit_total", "fit_max", "fit_count",
     "onion_total", "onion_max", "onion_count", "blank_preview_skipped"];
@@ -138,22 +140,47 @@
   let tabTrace = null;
   function traceTab(token, started, isCurrent) {
     if (!token || document.hidden || typeof requestAnimationFrame !== "function") return;
-    const trace = {token, timings: {}, isCurrent, deadline: performance.now() + 5000};
+    const opening = token.operation === "open";
+    const lifetime = opening ? 15000 : 5000;
+    const prefix = opening ? "open" : "tab";
+    const trace = {token, timings: {}, isCurrent, deadline: performance.now() + lifetime};
+    tabTrace?.cancel?.();
     tabTrace = trace;
     const valid = () => tabTrace === trace && !document.hidden && isCurrent();
+    let probe = null;
+    let due = performance.now() + 100;
+    function sampleTasks() {
+      if (!valid() || performance.now() >= trace.deadline) return;
+      const now = performance.now();
+      trace.timings.open_probe_count = (trace.timings.open_probe_count || 0) + 1;
+      trace.timings.open_probe_max_late = Math.max(trace.timings.open_probe_max_late || 0, now - due);
+      trace.timings.open_probe_last = now - started;
+      due = now + 100;
+      probe = setTimeout(sampleTasks, 100);
+    }
+    if (opening) {
+      trace.timings.open_probe_count = 0;
+      trace.timings.open_probe_max_late = 0;
+      probe = setTimeout(sampleTasks, 100);
+    }
     Promise.resolve().then(() => {
-      if (valid()) trace.timings.tab_microtask = performance.now() - started;
+      if (valid()) trace.timings[`${prefix}_microtask`] = performance.now() - started;
     });
     const timer = setTimeout(() => {
-      if (valid()) trace.timings.tab_timer = performance.now() - started;
+      if (valid()) trace.timings[`${prefix}_timer`] = performance.now() - started;
     }, 0);
     // Hard lifetime bound even when a hidden page stops delivering rAF.
     const expiry = setTimeout(() => {
       if (tabTrace === trace) tabTrace = null;
-    }, 5000);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(probe);
+    }, lifetime);
+    trace.cancel = () => {
       clearTimeout(timer);
       clearTimeout(expiry);
+      clearTimeout(probe);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      trace.cancel();
       const publish = valid();
       if (tabTrace === trace) tabTrace = null;
       if (publish) report(token, trace.timings);
@@ -162,7 +189,7 @@
   function measureTabWork(name, work) {
     const trace = tabTrace;
     if (!trace || performance.now() > trace.deadline || document.hidden || !trace.isCurrent() ||
-        !["fit", "onion"].includes(name)) return work();
+        !["fit", "onion", "preview"].includes(name)) return work();
     const started = performance.now();
     try { return work(); }
     finally {

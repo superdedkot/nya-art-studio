@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const text = fs.readFileSync(path.join(__dirname, "../ui/main.js"), "utf8");
-const start = text.indexOf("function restoreSnapshot(snapshot, reuseLayers = false) {");
+const start = text.indexOf("function restoreSnapshot(snapshot, reuseLayers = false, persist = true) {");
 const end = text.indexOf("function undoAction() {", start);
 assert.ok(start >= 0 && end > start);
 let canvasResets = 0;

@@ -38,7 +38,9 @@
     saveTimer = null;
     selectionMove = null;
 
-    restoreSnapshot(state.snapshot, true);
+    // Returning to the preserved Art editor changes ownership, not pixels.
+    // Do not schedule a save or clear the PNG cache for unchanged layers.
+    restoreSnapshot(state.snapshot, true, false);
     undoHistory.splice(0, undoHistory.length, ...state.undo);
     redoHistory.splice(0, redoHistory.length, ...state.redo);
     setSelectedColor(state.color);
